@@ -3316,6 +3316,7 @@ async function profile() {
       <div class="row"><span class="grow"><b>وقت التذكير</b></span><input type="time" id="nAt" value="${NOTIF().at}" style="width:auto"></div>
       <div class="row"><span class="grow"><b>تنبيه الأذان</b><div class="tiny muted">تختار الصلوات من شاشة الصلاة</div></span><button class="btn" id="nAdhan">الصلاة</button></div>
       <div class="tiny muted">تعمل التذكيرات ما دام التطبيق مفتوحاً.</div></div>
+    <div class="card row"><div class="grow"><b>صوت تنبيه الصلاة</b><div class="tiny muted">اسمع الصوت اللي يطلع لك عند دخول وقت الصلاة</div></div><button class="btn" id="tryAdhan">${ICON.listen || ""}جرّب</button></div>
     <div class="sec"><h2>تسجيلاتي</h2></div><div id="recs"><div class="info">جارٍ التحميل…</div></div>
     <div class="sec"><h2>مراجعة المحتوى</h2><span class="badge draft">للمتخصص الشرعي</span></div>
     <div class="card"><div class="small muted">موضوع الوجه والفوائد ومقاصد السورة مسوداتٌ تظهر بشارة «بانتظار المراجعة» حتى يعتمدها المتخصص بعد مطابقتها بالمختصر في التفسير.</div>
@@ -3326,7 +3327,7 @@ async function profile() {
     <div class="card small muted">سجلّك وتسجيلاتك محفوظة على هذا الجهاز فقط.<div><button class="btn ghost" style="margin-top:10px;color:var(--err)" id="reset">احذف سجلّي وتسجيلاتي</button></div></div>`;
   $("#langBtn").onclick = langSheet; document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => setTheme(b.dataset.th));
   $("#name").onchange = e => { ST.name = e.target.value.trim(); save(); };
-  $("#openReview").onclick = reviewSheet;
+  $("#openReview").onclick = reviewSheet; $("#tryAdhan").onclick = () => { let nm = ""; try { nm = nextPrayer().n; } catch (e) {} playAdhan(nm); };
   if ($("#nPerm")) $("#nPerm").onclick = () => { try { Notification.requestPermission().then(profile); } catch (e) {} };
   document.querySelectorAll("[data-nt]").forEach(b => b.onclick = () => { const n = NOTIF(), k = b.dataset.nt; n[k] = !n[k]; save(); b.setAttribute("aria-checked", n[k]); if (n[k]) askNotify(); });
   $("#nAt").onchange = e => { if (e.target.value) { NOTIF().at = e.target.value; NOTIF().fired = ""; save(); } };
