@@ -3986,12 +3986,12 @@ const adhanOn = () => !!(ADHAN_AUDIO && !ADHAN_AUDIO.paused && !ADHAN_AUDIO.ende
 function stopAdhan() { try { if (ADHAN_AUDIO) ADHAN_AUDIO.pause(); } catch (e) {} adhanUI(); }
 function adhanUI() { document.querySelectorAll("[data-adhan]").forEach(b => { b.textContent = tr(adhanOn() ? "إيقاف" : "استمع"); b.classList.toggle("primary", adhanOn()); }); }
 function playAdhan(nm) {
-  if (ADHAN_URL) { try { ADHAN_AUDIO = ADHAN_AUDIO || new Audio(ADHAN_URL); ADHAN_AUDIO.currentTime = 0; ADHAN_AUDIO.onplay = ADHAN_AUDIO.onpause = ADHAN_AUDIO.onended = adhanUI; ADHAN_AUDIO.play().catch(() => { chime(); announce(nm); }); return; } catch (e) {} }
-  chime(); announce(nm);
+  if (ADHAN_URL) { try { ADHAN_AUDIO = ADHAN_AUDIO || new Audio(ADHAN_URL); ADHAN_AUDIO.currentTime = 0; ADHAN_AUDIO.onplay = ADHAN_AUDIO.onpause = ADHAN_AUDIO.onended = adhanUI; ADHAN_AUDIO.play().catch(() => announce(nm)); return; } catch (e) {} }
+  announce(nm);
 }
 /* إعلان صوتي بعد النغمة: «حان الآن وقت صلاة …» بصوت الجهاز */
 function announce(nm) {
-  if (LG === "ar") { setTimeout(() => say(nm ? `حان الآن وقت صلاة ${nm}` : "", () => { if (nm === "العصر") setTimeout(() => playClip("adhkar"), 400); }, true), 1900); return; } // بالعربية بالصوت البشري إن وُجد، وإلا فالنغمة فقط
+  if (LG === "ar") { setTimeout(() => say(nm ? `حان الآن وقت صلاة ${nm}` : "", () => { if (nm === "العصر") setTimeout(() => playClip("adhkar"), 400); }, true), 200); return; } // بالعربية بالصوت البشري إن وُجد، وإلا فالنغمة فقط
   try { const S = window.speechSynthesis; if (!S || !window.SpeechSynthesisUtterance) return;
     const txt = nm ? `حان الآن وقت صلاة ${nm}` : "حان الآن وقت الصلاة";
     const lang = LG === "en" ? "en" : LG === "ur" ? "ur" : "ar", say = LG === "ar" ? txt : tr(txt);
