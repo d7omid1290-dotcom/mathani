@@ -1537,7 +1537,10 @@ body.lsmode{background:#0B1F19}body.lsmode #live,body.lsmode #tabs{display:none!
 /* صفحة المصحف مطابقة للمرجع الذي أرسله صاحب المشروع: خلفية كريمية واحدة، ترويسة خضراء (الجزء يميناً والسورة يساراً)، علامات آيات بلون أخضر فاتح واحد، رقم الوجه أسفل اليسار */
 .rd[data-rt="sepia"]{--rpaper:#FDF4E7;--qg:#276A00;--qgs:#D1E7BF;--qgb:#8DBB6E;background:#FDF4E7}
 .rd[data-rt="sepia"] .frame{background:#FDF4E7}
-.rd .rf{display:flex!important;direction:ltr!important;justify-content:flex-start!important;text-align:left!important;padding-inline:14px!important}
+.rd .rf{display:flex!important;direction:ltr!important;justify-content:center!important;text-align:center!important;padding:4px 0 8px!important}
+.rd .ln{column-gap:.22em}.rd .lines.measure .ln{column-gap:.22em}
+.rd .rh{padding:6px 6px 6px}
+.rd .frame{padding:0 2px!important}
 .rd .ln .end,.rd .ln .end.m,.rd .text .a.m + .end{border:1px solid var(--qgb)!important;background:var(--qgs)!important;box-shadow:none!important;color:var(--rink)!important;font-weight:500}
 </style>
 </head>
@@ -2315,20 +2318,7 @@ function kashidaJustify(L, W) {
     const ws = [...ln.querySelectorAll(".a")]; if (ws.length < 2) continue;
     ln.classList.remove("short");
     if (ln.scrollWidth < wmax * (ln.classList.contains("ends") ? 0.7 : 0.72)) { ln.classList.add("short"); continue; }
-    const slack = W - ln.scrollWidth; let n = Math.floor(slack * 0.35 / tw); if (n <= 0) continue;
-    const C = ws.map(el => ({ el, t: el.dataset.o || el.textContent, sl: kashidaSlots(el.dataset.o || el.textContent), c: 0 }));
-    const cand = C.filter(x => x.sl.length); if (!cand.length) continue;
-    const cap = 2;
-    while (n > 0 && cand.some(x => x.c < cap * Math.min(2, x.sl.length))) {
-      for (const x of cand) { if (n <= 0) break; if (x.c < cap * Math.min(2, x.sl.length)) { x.c++; n--; } }
-    }
-    for (const x of C) {
-      if (!x.c) continue;
-      x.el.dataset.o = x.t;
-      const use = x.sl.slice(0, Math.min(2, x.sl.length)), per = use.map((_, i) => Math.floor(x.c / use.length) + (i < x.c % use.length ? 1 : 0));
-      let t = x.t; use.map((pos, i) => [pos, per[i]]).sort((a, b) => b[0] - a[0]).forEach(([pos, k]) => { t = t.slice(0, pos) + "ـ".repeat(k) + t.slice(pos); });
-      x.el.textContent = t;
-    }
+    // لا تُدرج «ـ» داخل الكلمات: يكسر تشكيل الرسم العثماني ويغيّر النص المعروض؛ الضبط بتوزيع المسافات فقط
   }
   L.classList.remove("measure");
 }
@@ -2464,7 +2454,7 @@ function turn(p, d, still) { const q = p + d; if (q < 1 || q > PAGES.length) ret
 function fitPage(root) {
   const pv = root || $("#rd"); if (!pv) return;
   const box = pv.querySelector(".rb"), L = pv.querySelector(".lines"); if (!box || !L) return;
-  const PX = Math.round(Math.min(12, Math.max(8, box.clientWidth * 0.024))); L.style.paddingInline = PX + "px";
+  const PX = Math.round(Math.min(8, Math.max(4, box.clientWidth * 0.012))); L.style.paddingInline = PX + "px";
   const W = box.clientWidth - 2 * PX, H = box.clientHeight; if (!W || !H) return;
   const n = L.children.length, F0 = 20;
   L.querySelectorAll(".a[data-o]").forEach(el => { el.textContent = el.dataset.o; delete el.dataset.o; });
