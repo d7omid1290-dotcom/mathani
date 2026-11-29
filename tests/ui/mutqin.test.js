@@ -1,0 +1,40 @@
+// التسميع المتقن: الآية لا تنكشف ولا يُتقدَّم حتى تصح حروفها وحركاتها (خادم المعلّم مُحاكى)
+const { JSDOM } = require("jsdom");
+const html = require("fs").readFileSync(require("path").join(__dirname, "../../dist/index.html"), "utf8");
+const errors = []; const sleep = ms => new Promise(r => setTimeout(r, ms));
+let reply = null; const sent = [];
+const dom = new JSDOM(html, { runScripts: "dangerously", url: "https://example.org/", beforeParse(w) {
+  w.addEventListener("error", e => errors.push(e.message)); w.addEventListener("unhandledrejection", e => errors.push("rej " + e.reason));
+  w.scrollTo = () => {}; w.HTMLElement.prototype.scrollIntoView = () => {}; w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, fillRect() {} });
+  w.cancelAnimationFrame = w.cancelAnimationFrame || (() => {});
+  w.fetch = async (url, opt) => { if (!/\/check$/.test(url)) return { ok: false, json: async () => ({}) };
+    sent.push({ keys: opt.body.get("keys"), type: opt.body.get("audio").type }); return { ok: true, json: async () => reply }; };
+} });
+const w = dom.window, d = w.document, $ = s => d.querySelector(s);
+const txt = s => $(s) ? $(s).textContent.replace(/\s+/g, " ").trim() : "∅";
+const W = (a, n, bad) => Array.from({ length: n }, (_, i) => ({ s: 1, a, i, w: "", ref: "", heard: "", ...(bad && bad[i] ? { errors: [{ kind: "haraka", msg: bad[i] }] } : {}) }));
+(async () => { await sleep(20);
+  w.eval(`openTasmee(1); S.T.mode = "record"; tasmee()`);
+  console.log("hidden without server:", !d.querySelector('[data-m="mutqin"]'));
+  w.eval(`window.__MUAALEM = "https://example.hf.space"; S.T.mode = "mutqin"; S.T.from = "1:1"; S.T.to = "1:3"; Q = null; tasmee()`);
+  console.log("mode shown:", !!d.querySelector('[data-m="mutqin"]'), "| hidden words:", d.querySelectorAll("#qpage .fw.h").length, "| status:", txt("#qmsg").slice(0, 40));
+  // تسجيل وهمي: ثانية صوت بمعدل ٤٨ كيلوهرتز
+  w.eval(`REC = { q: true, bufs: [new Float32Array(48000)], b0: 0, n: 48000, a0: 0, ctx: { sampleRate: 48000 }, last: 0 }`);
+  const check = async r => { reply = r; await w.eval("qCheck(REC)"); await sleep(5); };
+  await check({ words: W(1, 4), total: { "1:1": 4 }, tail: "" });
+  console.log("1:1 correct → revealed:", w.eval("Q.st.join(',')"), "| sent:", sent.at(-1).keys, sent.at(-1).type);
+  await check({ words: W(2, 4, { 0: "نطقتَ كسرة مكان ضمة" }), total: { "1:2": 4 }, tail: "" });
+  console.log("1:2 «الحمدِ» → blocked:", w.eval("Q.i"), w.eval("Q.st[1]"), "| red words:", d.querySelectorAll("#qpage .qbad").length, "| msg:", txt("#qmsg .qerr"));
+  await check({ words: W(2, 2), total: { "1:2": 4 }, tail: "" });
+  console.log("1:2 half (paused) → keep listening:", w.eval("Q.i"), "tries", w.eval("Q.tries[1]"));
+  await check({ words: W(2, 4, { 3: "أسقطتَ المدّ" }), total: { "1:2": 4 }, tail: "" });
+  console.log("2nd mistake → listen button:", !!$("#qlisten"), "| tries:", w.eval("Q.tries[1]"));
+  await check({ words: W(2, 4), total: { "1:2": 4 }, tail: "" });
+  console.log("1:2 corrected → next:", w.eval("Q.i"), w.eval("Q.st.join(',')"), "| red left:", d.querySelectorAll("#qpage .qbad").length);
+  await check({ words: W(3, 1), total: { "1:3": 2 }, tail: "رَحِۦۦۦۦم" });
+  console.log("unrecognised next word → error:", txt("#qmsg .qerr"));
+  await check({ words: W(3, 2), total: { "1:3": 2 }, tail: "" });
+  console.log("done:", w.eval("Q.done"), "|", txt("#studio .score b"), "|", txt("#studio .score .small"));
+  console.log("recorded session:", w.eval("ST.sessions.length"), "acc", w.eval("ST.sessions.at(-1).acc.toFixed(2)"));
+  console.log("JS errors:", errors.length ? errors : "none");
+})();

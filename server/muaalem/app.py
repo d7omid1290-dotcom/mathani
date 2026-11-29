@@ -30,6 +30,7 @@ SR = 16000
 PH = alph.phonetics
 HARAKAT = set(PH.fatha + PH.dama + PH.kasra + PH.fatha_momala + PH.dama_mokhtalasa)
 MADD = set(PH.alif + PH.waw_madd + PH.yaa_madd + PH.alif_momala)
+HARAKAT_STR = "".join(HARAKAT)
 H_NAME = {PH.fatha: "فتحة", PH.dama: "ضمة", PH.kasra: "كسرة", PH.fatha_momala: "إمالة", PH.dama_mokhtalasa: "اختلاس"}
 
 MOSHAF = MoshafAttributes(rewaya="hafs", madd_monfasel_len=4, madd_mottasel_len=4,
@@ -181,7 +182,11 @@ def compare(words, ref_ph: str, bounds, alts, out_ph: str):
     heard = [""] * len(words)
     bad = [[] for _ in words]
     first_eq = next((o for o in ops if o[0] == "equal"), None)
-    last_eq = next((o for o in reversed(ops) if o[0] == "equal"), None)
+    # آخر موضع قرأه: آخر عملية ليست حذفاً أو زيادة في الذيل (التوقف قبل نهاية النطاق لا يُحسب خطأ)
+    k = len(ops)
+    while k > 0 and ops[k - 1][0] in ("delete", "insert"):
+        k -= 1
+    last_eq = ops[k - 1] if k and first_eq else None
     for tag, i1, i2, j1, j2 in ops:
         if tag == "equal":
             for k in range(i1, i2):
@@ -207,6 +212,7 @@ def compare(words, ref_ph: str, bounds, alts, out_ph: str):
     reached = len(words)
     if last_eq:
         reached = owner[max(0, last_eq[2] - 1)] + 1
+    tail = out_ph[last_eq[4]:] if last_eq else out_ph  # ما سُمع بعد آخر تطابق (محاولة خاطئة للكلمة التالية؟)
     res = []
     for wi, (s, a, i, w) in enumerate(words):
         if wi >= reached:
@@ -215,6 +221,9 @@ def compare(words, ref_ph: str, bounds, alts, out_ph: str):
         errs = []
         if squash(heard[wi]) in {squash(v) for v in alts[wi]}:
             bad[wi] = []  # نطق صحيح بصورة الوقف أو الابتداء
+        if not heard[wi].strip(HARAKAT_STR) and bad[wi]:
+            bad[wi] = []
+            errs.append({"kind": "word", "msg": "لم تقرأ هذه الكلمة"})
         for r, o in bad[wi]:
             # نوسّع الموضع بحرفه حتى يُعرف أي حركة على أي حرف
             kind = classify(r, o)
@@ -224,7 +233,12 @@ def compare(words, ref_ph: str, bounds, alts, out_ph: str):
         if errs:
             item["errors"] = errs
         res.append(item)
-    return res
+    return res, tail
+
+
+@app.on_event("startup")
+def warm():  # تحميل النموذج عند الإقلاع حتى لا يتأخر أول طلب
+    model()
 
 
 @app.get("/")
@@ -256,11 +270,13 @@ async def check(audio: UploadFile = File(...), s: int = Form(0), a: int = Form(0
     ref = quran_phonetizer(" ".join(ayah_words(*keys[0])), MOSHAF, remove_spaces=True)  # لفك الصفات فقط
     segs = chunks(w)
     if not segs:
-        return {"words": [], "heard": "", "ref": ref_ph, "empty": True}
+        return {"words": [], "heard": "", "ref": ref_ph, "empty": True, "tail": "",
+                "total": {f"{s}:{a}": len(ayah_words(s, a)) for s, a in keys}}
     m = model()
     out = ""
     for seg in segs:  # المرجع يُمرَّر للنموذج لفك الصفات فقط؛ الحروف والحركات تُفك بحرية
         out += m([seg], [ref], sampling_rate=SR)[0].phonemes.text
-    res = compare(words, ref_ph, bounds, alts, out)
-    return {"words": res, "heard": out, "ref": ref_ph,
+    res, tail = compare(words, ref_ph, bounds, alts, out)
+    total = {f"{s}:{a}": len(ayah_words(s, a)) for s, a in keys}
+    return {"words": res, "heard": out, "ref": ref_ph, "tail": tail, "total": total,
             "errors": sum(1 for x in res if x.get("errors"))}

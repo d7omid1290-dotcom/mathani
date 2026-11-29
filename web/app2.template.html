@@ -428,6 +428,10 @@ input[type=text]{width:100%;background:var(--surface);border:1px solid var(--lin
 .fw.skip{color:var(--err);text-decoration:line-through;text-decoration-thickness:1px}
 .fw.hint{color:var(--gold)}
 .fw.bad{background-image:linear-gradient(var(--err),var(--err))}
+.fw.qbad{color:var(--err);background:var(--err-soft)}
+.fw.qok{color:var(--green)}
+.qerr{list-style:none;margin:10px 0 0;padding:0;font-size:.9rem}
+.qerr li{padding:6px 0;border-top:1px dashed var(--line)} .qerr li b{font-family:var(--quran);font-weight:400;font-size:1.15rem;color:var(--err)}
 @media (prefers-reduced-motion:no-preference){.fw.cur{animation:blink 1.2s ease-in-out infinite}@keyframes blink{50%{opacity:.45}}.fw.bad{animation:shake .3s}@keyframes shake{25%{transform:translateX(3px)}75%{transform:translateX(-3px)}}}
 .fpage .end{opacity:.55}
 .ctrl{position:fixed;bottom:calc(84px + var(--bottom));left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:456px;z-index:26;
@@ -2948,7 +2952,7 @@ function tasmee() {
   const T = S.T;
   if (T.phase === "result") return tResult();
   const keys = tKeys();
-  const modes = [["live", "تسميع مباشر", ICON.wave], ["record", "تسجيل صوتي", ICON.mic], ["text", "بالكتابة", ICON.pen]];
+  const modes = [["live", "تسميع مباشر", ICON.wave], ...(muaalemURL() ? [["mutqin", "تسميع متقن", ICON.star]] : []), ["record", "تسجيل صوتي", ICON.mic], ["text", "بالكتابة", ICON.pen]];
   $("#view").innerHTML = (T.mode === "live" ? `<div class="tslim"><button class="tchip" id="change" ${T.phase !== "ready" ? "disabled" : ""}>سورة ${pageSurah(T.page)}، الوجه ${AR(T.page)} ▾</button><button class="tchip ghost" id="tmodes" ${T.phase !== "ready" ? "disabled" : ""}>طرق أخرى</button></div>` : bar("التسميع", "سمّع من حفظك، ويكشف مثاني أخطاءك")) + `
     <div class="card target" ${T.mode === "live" ? 'style="display:none"' : ""}><span class="pg">${AR(T.page)}</span>
       <div class="grow"><div style="font-weight:600">الوجه ${AR(T.page)}: سورة ${pageSurah(T.page)}</div>
@@ -2959,14 +2963,15 @@ function tasmee() {
     <button class="hrow" id="teachGo" style="margin-top:14px" ${T.mode === "live" ? "hidden" : ""}><span class="hic">${ICON.listen}</span><span class="grow"><small>استمع وردّد آيةً آية</small><b>المصحف المعلّم</b></span><span class="muted">${ICON.chev.replace("<svg", '<svg width="18" height="18"')}</span></button>`;
   $("#change").onclick = rangeSheet; $("#teachGo").onclick = () => pickTeach();
   const tm = $("#tmodes"); if (tm) tm.onclick = () => { openSheet(`<h3>طريقة التسميع</h3>${modes.map(([id, t, ic]) => `<button class="item" data-m2="${id}">${ic}<span class="grow">${t}</span></button>`).join("")}<button class="item" data-m2="loc">${ICON.wave}<span class="grow">ابدأ من أي موضع${ST.autoLoc ? " ✓" : ""}</span></button><button class="item" data-m2="teach">${ICON.listen}<span class="grow">المصحف المعلّم</span></button>`);
-    document.querySelectorAll("[data-m2]").forEach(b => b.onclick = () => { const m = b.dataset.m2; closeSheet(); if (m === "teach") return $("#teachGo").click(); if (m === "loc") { ST.autoLoc = !ST.autoLoc; save(); F = null; return tasmee(); } if (REC && REC.sr) { try { REC.sr.stop(); } catch (e) {} REC = null; } T.mode = m; F = null; resetT(); tasmee(); }); };
-  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { if (REC && REC.sr) { try { REC.sr.stop(); } catch (e) {} REC = null; } T.mode = b.dataset.m; F = null; resetT(); tasmee(); });
+    document.querySelectorAll("[data-m2]").forEach(b => b.onclick = () => { const m = b.dataset.m2; closeSheet(); if (m === "teach") return $("#teachGo").click(); if (m === "loc") { ST.autoLoc = !ST.autoLoc; save(); F = null; return tasmee(); } if (REC && REC.sr) { try { REC.sr.stop(); } catch (e) {} REC = null; } stopRec(true); Q = null; T.mode = m; F = null; resetT(); tasmee(); }); };
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { if (REC && REC.sr) { try { REC.sr.stop(); } catch (e) {} REC = null; } stopRec(true); Q = null; T.mode = b.dataset.m; F = null; resetT(); tasmee(); });
   drawStudio();
 }
 function drawStudio() { drawStudio0(); document.querySelectorAll("[data-diag]").forEach(b => b.onclick = diagSheet); }
 function drawStudio0() {
   const T = S.T, box = $("#studio"); if (!box) return;
   if (T.mode === "live") return drawFollow(box);
+  if (T.mode === "mutqin") return drawMutqin(box);
   const hintBtn = `<button class="btn ghost" id="hintBtn">${ICON.bulb}تلميح</button>`;
   const err = T.err ? `<div class="alert" style="width:100%">${T.err}<div style="margin-top:8px"><button class="link" style="color:var(--err);text-decoration:underline" data-diag>افحص سبب المشكلة</button></div></div>` : "";
   const hint = `<div id="hint" style="width:100%"></div>`;
@@ -3313,6 +3318,148 @@ function tResult() {
     aud.ontimeupdate = () => { const d = isFinite(aud.duration) && aud.duration ? aud.duration : T.dur / 1000; $("#pbar").style.width = Math.min(100, aud.currentTime / d * 100) + "%"; }; }
   bindAll();
 }
+/* ---------- التسميع المتقن: آيةً آية، لا تنكشف الآية ولا يُتقدَّم حتى تصح حروفها وحركاتها (نموذج «المعلّم») ---------- */
+let Q = null;
+const qWords = k => UTH.verses[k] || M.tokens(V(k).t);
+function buildMutqin() {
+  const keys = tKeys();
+  return { keys, i: 0, st: keys.map(() => "h"), errs: keys.map(() => null), tries: keys.map(() => 0), busy: false, done: false, msg: "", page: S.T.page, from: keys[0], to: keys.at(-1), seq: 0 };
+}
+function drawMutqin(box) {
+  const T = S.T;
+  if (!Q || Q.page !== T.page || Q.from !== tKeys()[0] || Q.to !== tKeys().at(-1)) Q = buildMutqin();
+  if (Q.done) return drawMutqinDone(box);
+  const on = !!(REC && REC.q);
+  let html = "", open = false;
+  Q.keys.forEach((k, ai) => {
+    const v = V(k), E = Q.errs[ai] || {};
+    if (v.a === 1) { if (open) html += "</div>"; html += `<div class="banner">سورة ${DATA.surahs[v.s]}</div>${v.s !== 1 && v.s !== 9 ? `<div class="basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>` : ""}<div class="text">`; open = true; }
+    else if (!open) { html += `<div class="text">`; open = true; }
+    qWords(k).forEach((w, wi) => { html += `<span class="${Q.st[ai] === "ok" ? "fw ok" + (ai === Q.i - 1 ? " qok" : "") : E[wi] ? "fw qbad" : "fw h" + (ai === Q.i ? " cur" : "")}">${esc(w)}</span> `; });
+    html += `<span class="end">${AR(v.a)}</span> `;
+  });
+  if (open) html += "</div>";
+  const k = Q.keys[Q.i], E = Q.errs[Q.i], okN = Q.st.filter(x => x === "ok").length;
+  const status = Q.busy ? `<b>يفحص المعلّم الآية…</b> انتظر حتى تنكشف ثم اقرأ التي بعدها.`
+    : E ? `<b style="color:var(--err)">في ${ref(k)} خطأ، أعد الآية من أولها</b>`
+    : on ? `أستمع… اقرأ ${ref(k)} ثم اسكت لحظة ليفحصها المعلّم.`
+    : `اضغط الميكروفون واقرأ ${ref(k)}. لا تنكشف الآية ولا تنتقل حتى تصح حروفها وحركاتها.`;
+  box.innerHTML = `
+    <div class="fstat"><div class="prog"><i style="width:${Math.round(okN / Q.keys.length * 100)}%"></i></div><span class="tiny muted">${AR(okN)} من ${AR(Q.keys.length)}</span></div>
+    <div class="card" style="width:100%;box-sizing:border-box;margin-bottom:10px;text-align:start${E ? ";border-inline-start:4px solid var(--err)" : ""}" id="qmsg"><div class="small">${status}</div>
+      ${E ? `<ul class="qerr">${Object.entries(E).map(([wi, e]) => `<li><b>${esc(qWords(k)[wi] || "")}</b>: ${esc(e)}</li>`).join("")}</ul>` : ""}
+      ${Q.msg ? `<div class="tiny muted" style="margin-top:6px">${esc(Q.msg)}</div>` : ""}</div>
+    <div class="page fpage"><div class="page-in"><div class="page-in2" id="qpage">${html}</div></div></div>
+    ${T.err ? `<div class="alert">${T.err}<div style="margin-top:8px"><button class="link" style="color:var(--err);text-decoration:underline" data-diag>افحص سبب المشكلة</button></div></div>` : ""}
+    ${muaalemNotice()}
+    <div style="height:110px"></div>
+    <div class="ctrl">
+      ${Q.tries[Q.i] >= 2 ? `<button class="side" id="qlisten">${ICON.listen}استمع للآية</button>` : "<span></span>"}
+      <button class="mic ${on ? "on" : ""}" id="qmic" aria-label="${on ? "أوقف" : "ابدأ التسميع المتقن"}">${on ? ICON.stop : ICON.mic}</button>
+      <button class="side" id="qend">${ICON.check}أنهِ</button>
+    </div>`;
+  $("#qmic").onclick = () => on ? (stopRec(true), drawStudio()) : (ST.muaalemOk ? startMutqin() : muaalemAck(startMutqin));
+  $("#qend").onclick = finishMutqin;
+  if ($("#qlisten")) $("#qlisten").onclick = () => { const v = V(k); try { const a = new Audio(`${AUDIO_BASE}${TREC()[0]}/${pad3(v.s)}${pad3(v.a)}.mp3`); a.play(); } catch (e) {} };
+  const cur = E ? $("#qmsg") : document.querySelector("#qpage .cur"); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: E ? "start" : "center", behavior: "smooth" });
+}
+function drawMutqinDone(box) {
+  const fixed = Q.tries.filter(x => x > 0).length, n = Q.st.filter(x => x === "ok").length;
+  box.innerHTML = `<div class="card score" style="margin-top:12px"><div class="ring" style="--p:${Math.round((n - fixed) / Math.max(1, Q.keys.length) * 100)}"><b>${AR(n)}</b></div>
+    <div class="grow"><b style="font-size:1.05rem">${n === Q.keys.length ? (fixed ? "أتممتَ المقطع متقناً بعد التصحيح" : "تسميع متقن من أول مرة، بارك الله فيك") : `أتقنتَ ${AR(n)} من ${AR(Q.keys.length)}`}</b>
+    <div class="small muted">${fixed ? `صحّحتَ ${fixed === 1 ? "آية واحدة" : fixed === 2 ? "آيتين" : AR(fixed) + (fixed <= 10 ? " آيات" : " آية")} حتى صحت حروفها وحركاتها` : "كل الآيات صحت من المحاولة الأولى"}</div></div></div>
+    <div class="two" style="margin-top:14px"><button class="btn primary" id="qagain">${ICON.mic}أعد التسميع</button><button class="btn" data-read="${S.T.page}" data-view="mushaf">${ICON.book}افتح الوجه</button></div>
+    ${muaalemNotice()}`;
+  $("#qagain").onclick = () => { Q = null; drawStudio(); };
+  bindAll();
+}
+function muaalemAck(then) {
+  openSheet(`<h3>قبل الفحص</h3>${muaalemNotice("font-size:1rem")}
+    <div class="small muted" style="margin-top:10px">يُرسَل تسجيلك إلى خادم الفحص ليُحلَّل ثم لا يُحفظ هناك.</div>
+    <button class="btn primary block" style="margin-top:14px" id="harOk">فهمت، افحص تلاوتي</button>`);
+  $("#harOk").onclick = () => { ST.muaalemOk = true; save(); closeSheet(); then(); };
+}
+async function startMutqin() {
+  const T = S.T; T.err = "";
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AC) { T.err = "هذا المتصفح لا يسمح بتسجيل الصوت. افتح مثاني في Chrome أو Safari من رابط https."; return drawStudio(); }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { LAST_MIC_ERR = (e && e.name) + (e && e.message ? ": " + e.message : ""); T.err = e && e.name === "NotAllowedError" ? "لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح للموقع، ثم أعد المحاولة." : "تعذّر تشغيل الميكروفون. تأكد أنه متصل وغير مستخدم في تطبيق آخر."; return drawStudio(); }
+  // الصوت يُلتقط خاماً (PCM) حتى تُقتطع كل آية من موضعها بدقة، ولا يضيع ما يُقرأ في أثناء الفحص
+  const R = REC = { q: true, stream, start: Date.now(), bufs: [], b0: 0, n: 0, a0: 0, floor: 0.01, spoke: false, fresh: false, last: 0 };
+  try {
+    R.ctx = new AC(); if (R.ctx.state === "suspended") await R.ctx.resume();
+    const src = R.ctx.createMediaStreamSource(stream), sp = R.ctx.createScriptProcessor(4096, 1, 1), mute = R.ctx.createGain(); mute.gain.value = 0;
+    sp.onaudioprocess = e => { if (REC !== R) return; const x = new Float32Array(e.inputBuffer.getChannelData(0)); R.bufs.push(x); R.n += x.length; qVad(R, x); };
+    src.connect(sp); sp.connect(mute); mute.connect(R.ctx.destination); R.sp = sp;
+  } catch (e) { cleanup(R); REC = null; T.err = "تعذّر تشغيل الميكروفون في هذا المتصفح."; return drawStudio(); }
+  R.clock = setInterval(() => qTick(R), 100); // اسم «clock» حتى ينظفه stopRec عند مغادرة الشاشة
+  T.phase = "recording"; drawStudio();
+}
+function qVad(R, x) { // طاقة الصوت: كلام أو سكتة
+  let e = 0; for (let i = 0; i < x.length; i++) e += x[i] * x[i]; const rms = Math.sqrt(e / x.length);
+  if (rms > Math.max(0.012, R.floor * 3)) { R.spoke = true; R.fresh = true; R.last = Date.now(); } else R.floor = R.floor * 0.95 + rms * 0.05;
+}
+function qFrom(R, at) { // تبدأ الآية (أو الإعادة) من هذا الموضع، ويُحذف ما قبله
+  R.a0 = at; R.spoke = false; R.fresh = false;
+  while (R.bufs.length && R.b0 + R.bufs[0].length <= at) { R.b0 += R.bufs[0].length; R.bufs.shift(); }
+}
+function qWav(R, from, to) { // المقطع ← WAV أحادي 16kHz
+  const len = to - from, x = new Float32Array(len); let o = 0, pos = R.b0;
+  for (const b of R.bufs) { const s0 = Math.max(from - pos, 0), s1 = Math.min(to - pos, b.length); if (s1 > s0) { x.set(b.subarray(s0, s1), o); o += s1 - s0; } pos += b.length; }
+  const rate = 16000, ratio = R.ctx.sampleRate / rate, n = Math.floor(len / ratio), dv = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (off, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(off + i, t.charCodeAt(i)); };
+  str(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); str(36, "data"); dv.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * ratio), b = Math.min(len, Math.floor((i + 1) * ratio)); let v = 0; for (let j = a; j < b; j++) v += x[j]; v /= Math.max(1, b - a);
+    dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 0x7fff, true); }
+  return new Blob([dv], { type: "audio/wav" });
+}
+function qTick(R) { // سكتة بعد كلام ← تُرسل الآية للفحص
+  if (REC !== R || !Q || Q.done || Q.busy) return;
+  if (R.spoke && R.fresh && Date.now() - R.last > 1100) { R.fresh = false; qCheck(R); }
+}
+async function qCheck(R) {
+  const k = Q.keys[Q.i], ai = Q.i, seq = ++Q.seq, at = R.n; Q.busy = true; Q.msg = ""; drawStudio();
+  const blob = qWav(R, R.a0, at);
+  let j = null;
+  try {
+    const fd = new FormData(); fd.append("audio", blob, "ayah.wav"); fd.append("keys", k);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 90000);
+    const r = await fetch(muaalemURL().replace(/\/$/, "") + "/check", { method: "POST", body: fd, signal: ctl.signal });
+    clearTimeout(tm); j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error();
+  } catch (e) { j = null; }
+  if (REC !== R || !Q || seq !== Q.seq) return; // أُوقف التسميع أو تغيّر في أثناء الفحص
+  Q.busy = false;
+  if (!j) { Q.msg = "تعذّر الوصول إلى خادم الفحص. أعد الآية بعد التأكد من الاتصال."; qFrom(R, R.n); return drawStudio(); }
+  const W = (j.words || []).filter(x => x.s + ":" + x.a === k), total = (j.total || {})[k] || qWords(k).length;
+  const E = {}; for (const x of W) if (x.errors) E[harIdx(k, x.i, x.w)] = x.errors.map(e => e.msg).join("، ");
+  if (!Object.keys(E).length && W.length && W.length < total && (j.tail || "").length >= 4) E[harIdx(k, W.length, qWords(k)[W.length] || "")] = "لم يتعرّف المعلّم على هذه الكلمة";
+  if (Object.keys(E).length) { // خطأ: تبقى الآية مخفية وتُعاد من أولها
+    Q.errs[ai] = E; Q.tries[ai]++; try { navigator.vibrate && navigator.vibrate(180); } catch (e) {}
+    if (Q.tries[ai] >= 2) Q.msg = "إن تكرر الخطأ فاستمع للآية من القارئ ثم أعدها.";
+    qFrom(R, R.n); return drawStudio();
+  }
+  if (W.length >= total) { // صحيحة كاملة: تنكشف ونمضي، وما قُرئ في أثناء الفحص يُحسب للآية التالية
+    Q.st[ai] = "ok"; Q.errs[ai] = null; Q.i++;
+    if (Q.i >= Q.keys.length) return finishMutqin();
+    const spokeSince = R.last > 0 && R.n > at && R.fresh; qFrom(R, at); if (spokeSince) { R.spoke = R.fresh = true; }
+    return drawStudio();
+  }
+  drawStudio(); // لم تكتمل الآية بعد: نواصل الاستماع
+}
+function finishMutqin() {
+  if (!Q) return; stopRec(true);
+  const T = S.T, n = Q.st.filter(x => x === "ok").length;
+  if (n) {
+    const acc = Q.keys.filter((k, ai) => Q.st[ai] === "ok" && !Q.tries[ai]).length / Q.keys.length;
+    record(T.page, Q.tries.reduce((a, b) => a + b, 0), Q.keys.filter((k, ai) => Q.tries[ai]).map(k => ({ k, type: "error" })), acc);
+    WD.fromTasmee(T.page, Q.keys.map((k, ai) => ({ k, status: Q.st[ai] === "ok" ? "ok" : "notReached" })), n / Q.keys.length);
+  }
+  Q.done = true; T.phase = "ready"; drawStudio();
+}
+
 /* ---------- فحص الحركات والنطق (نموذج «المعلّم») ---------- */
 function harKeys() {
   const { res, keys } = S.T.result, done = res.results.filter(r => r.status !== "notReached").map(r => r.k);
@@ -3350,10 +3497,7 @@ function bindHarakat() {
   const b = $("#harGo"); if (!b) return;
   b.onclick = () => {
     if (ST.muaalemOk) return runHarakat();
-    openSheet(`<h3>قبل الفحص</h3>${muaalemNotice("font-size:1rem")}
-      <div class="small muted" style="margin-top:10px">يُرسَل تسجيلك إلى خادم الفحص ليُحلَّل ثم لا يُحفظ هناك.</div>
-      <button class="btn primary block" style="margin-top:14px" id="harOk">فهمت، افحص تلاوتي</button>`);
-    $("#harOk").onclick = () => { ST.muaalemOk = true; save(); closeSheet(); runHarakat(); };
+    muaalemAck(runHarakat);
   };
 }
 async function runHarakat() {
