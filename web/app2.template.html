@@ -2572,24 +2572,17 @@ function rTadabburDorar(p, C, gs) {
     ${DSRC}`;
 }
 function rTadabburLocal(p, C, keys) {
-  if (!C) { $("#rv").innerHTML = `<div class="card empty">${ICON.bulb}<div style="font-weight:600;color:var(--ink)">محتوى التدبّر لهذا الوجه قيد الإعداد</div>
-    <div class="small">موضوع الوجه والفوائد والأوامر والنواهي متاحة الآن للجزء الأول، وتُضاف بقية الأجزاء بعد مراجعة المتخصص الشرعي.</div>
+  if (!C || !C.awamir.length) { $("#rv").innerHTML = `<div class="card empty">${ICON.bulb}<div style="font-weight:600;color:var(--ink)">لا توجد فوائد منقولة لهذا الوجه بعد</div>
+    <div class="small">تُعرض الفوائد من موسوعة التفسير متى توفرت لهذا الوجه.</div>
     <button class="btn" style="margin-top:14px" data-v2="meaning">${ICON.book}اقرأ معاني الآيات</button></div>`;
     $("[data-v2]").onclick = () => { S.rview = "meaning"; reader(); }; return; }
-  const surahs = [...new Set(keys.map(k => V(k).s))];
   const today = C.awamir.find(a => a.type === "أمر") || C.awamir[0];
   $("#rv").innerHTML = `
-    <div class="htitle"><h3>${ICON.star}موضوع الوجه</h3>${badgeFor(ST.approved[p])}</div>
-    <div class="card topic">${esc(C.topic)}</div>
     ${today ? `<div class="htitle"><h3>${ICON.check}عمل اليوم</h3></div>
       <div class="today pattern"><div class="ayah">﴿${esc(today.q)}﴾</div><div class="tiny" style="opacity:.8">${ref(today.k)}. احفظها واعمل بها اليوم.</div></div>` : ""}
     <div class="htitle"><h3>${ICON.layers}الأوامر والنواهي</h3><span class="badge ok">نص الآية</span></div>
-    <div class="card" style="padding-block:6px">${C.awamir.length ? C.awamir.map(a => `<div class="an"><span class="t ${a.type === "أمر" ? "amr" : "nahy"}">${a.type}</span>
-      <div><div class="ayah">${esc(a.q)}</div><div class="tiny muted">${ref(a.k)}</div></div></div>`).join("") : `<div class="an small muted">لا أوامر أو نواهٍ صريحة في هذا الوجه؛ آياته خبر وعبرة.</div>`}</div>
-    <div class="htitle"><h3>${ICON.bulb}فوائد وهدايات</h3>${badgeFor(ST.approved[p])}</div>
-    <div class="card"><ul class="fw">${C.fawaid.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>
-    ${surahs.map(s => `<div class="htitle"><h3>${ICON.book}مقاصد سورة ${DATA.surahs[s]}</h3>${badgeFor(ST.approved[p])}</div><div class="card small">${esc(CONTENT.surah[s] || "")}</div>`).join("")}
-    <div class="src">المسودات تُطابَق بموسوعة التفسير ويعتمدها المتخصص الشرعي.</div>`;
+    <div class="card" style="padding-block:6px">${C.awamir.map(a => `<div class="an"><span class="t ${a.type === "أمر" ? "amr" : "nahy"}">${a.type}</span>
+      <div><div class="ayah">${esc(a.q)}</div><div class="tiny muted">${ref(a.k)}</div></div></div>`).join("")}</div>`;
 }
 
 /* اختبار الوجه */
@@ -3318,16 +3311,13 @@ async function profile() {
       <div class="tiny muted">تعمل التذكيرات ما دام التطبيق مفتوحاً.</div></div>
     <div class="card row"><div class="grow"><b>صوت تنبيه الصلاة</b><div class="tiny muted">اسمع الصوت اللي يطلع لك عند دخول وقت الصلاة</div></div><button class="btn" id="tryAdhan">${ICON.listen || ""}جرّب</button></div>
     <div class="sec"><h2>تسجيلاتي</h2></div><div id="recs"><div class="info">جارٍ التحميل…</div></div>
-    <div class="sec"><h2>مراجعة المحتوى</h2><span class="badge draft">للمتخصص الشرعي</span></div>
-    <div class="card"><div class="small muted">موضوع الوجه والفوائد ومقاصد السورة مسوداتٌ تظهر بشارة «بانتظار المراجعة» حتى يعتمدها المتخصص بعد مطابقتها بالمختصر في التفسير.</div>
-      <div class="row" style="margin-top:12px"><div class="grow"><b>${AR(Object.values(ST.approved).filter(Boolean).length)}</b> <span class="small muted">من ${AR(Object.keys(CONTENT.pages).length)} وجهاً معتمد</span></div><button class="btn" id="openReview">افتح المراجعة</button></div></div>
     <div class="sec"><h2>الميكروفون</h2></div><div class="card row"><div class="grow small muted">إذا لم يعمل التسجيل، افحص السبب.</div><button class="btn" data-diag>افحص الميكروفون</button></div>
     <details class="card small pfsrc"><summary><b>المصادر</b><span class="tiny muted">${AR(Object.keys(DATA.sources).length + 2)}</span></summary>${Object.values(DATA.sources).map(s => `<div style="padding:4px 0">${esc(s)}</div>`).join("")}<div style="padding:4px 0">نص المصحف من مشروع تنزيل: <a href="https://tanzil.net" target="_blank" rel="noopener" data-noi18n>tanzil.net</a></div><div style="padding:4px 0">رسم صفحات المصحف: النص العثماني لمجمع الملك فهد لطباعة المصحف الشريف (Uthmanic Hafs)، بخط DigitalKhatt Madina</div><div style="padding:4px 0">الأوامر والنواهي: اقتباس حرفي من نص الآية، يُتحقق منه آلياً.</div><div style="padding:4px 0">التعرف على التلاوة المسجلة: نموذج Whisper داخل المتصفح.</div>${Object.keys(VOICE_CLIPS).length ? `<div style="padding:4px 0">صوت المساعد: صوت «موفّق» من مكتبة أصوات ElevenLabs (<a href="https://elevenlabs.io" target="_blank" rel="noopener" data-noi18n>elevenlabs.io</a>)، ولا يقرأ أي آية.</div>` : ""}<div style="padding:4px 0">مقدمات السور، والمعنى الإجمالي، وأسباب النزول، والفوائد: موسوعة التفسير — مؤسسة الدرر السنية (dorar.net)، بإذن الجهة المنظمة.</div><div style="padding:4px 0">أسماء السور وتصنيفها: الموسوعة القرآنية (quranpedia.net).</div></details>
     <div class="sec"><h2>بياناتي</h2></div>
     <div class="card small muted">سجلّك وتسجيلاتك محفوظة على هذا الجهاز فقط.<div><button class="btn ghost" style="margin-top:10px;color:var(--err)" id="reset">احذف سجلّي وتسجيلاتي</button></div></div>`;
   $("#langBtn").onclick = langSheet; document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => setTheme(b.dataset.th));
   $("#name").onchange = e => { ST.name = e.target.value.trim(); save(); };
-  $("#openReview").onclick = reviewSheet; $("#tryAdhan").onclick = () => { let nm = ""; try { nm = nextPrayer().n; } catch (e) {} playAdhan(nm); };
+ $("#tryAdhan").onclick = () => { let nm = ""; try { nm = nextPrayer().n; } catch (e) {} playAdhan(nm); };
   if ($("#nPerm")) $("#nPerm").onclick = () => { try { Notification.requestPermission().then(profile); } catch (e) {} };
   document.querySelectorAll("[data-nt]").forEach(b => b.onclick = () => { const n = NOTIF(), k = b.dataset.nt; n[k] = !n[k]; save(); b.setAttribute("aria-checked", n[k]); if (n[k]) askNotify(); });
   $("#nAt").onchange = e => { if (e.target.value) { NOTIF().at = e.target.value; NOTIF().fired = ""; save(); } };
@@ -3347,14 +3337,6 @@ async function profile() {
     del.onclick = async () => { await DB.del(r.id); profile(); };
     el.append(a, del); box.appendChild(el);
   });
-}
-function reviewSheet() {
-  openSheet(`<h3>مراجعة محتوى الأوجه</h3><p class="small muted" style="margin-top:0">طابِق كل وجه بالمختصر في التفسير، ثم اعتمده.</p>
-    ${Object.keys(CONTENT.pages).map(Number).map(p => `<div class="card"><div class="row"><b class="grow">الوجه ${AR(p)}: ${pageSurah(p)}</b>
-      <button class="switch" role="switch" aria-checked="${!!ST.approved[p]}" data-ap="${p}" aria-label="اعتماد الوجه ${AR(p)}"></button></div>
-      <div class="small" style="margin-top:6px">${esc(CONTENT.pages[p].topic)}</div>
-      <ul class="fw small muted" style="margin-top:8px">${CONTENT.pages[p].fawaid.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>`).join("")}`);
-  document.querySelectorAll("[data-ap]").forEach(b => b.onclick = () => { const p = b.dataset.ap; ST.approved[p] = !ST.approved[p]; save(); b.setAttribute("aria-checked", !!ST.approved[p]); });
 }
 
 /* ---------- الورقة السفلية ---------- */
