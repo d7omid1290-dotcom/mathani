@@ -12,8 +12,10 @@ src = open(f"{ROOT}/scripts/build_layout.py", encoding="utf-8").read().split("pa
 g = {"__file__": f"{ROOT}/scripts/build_layout.py"}; exec(src, g)
 merged, D, norm = g["merged"], g["D"], g["norm"]
 
-U = {f"{x['chapter']}:{x['verse']}": x["text"] for x in json.load(open(f"{ROOT}/data/ara-quranuthmanihaf.json"))["quran"]}
-def clean(t): return re.sub(r"([ࣰ-ࣲ]) (?=[اى])", r"\1", t.replace("‏", "")).strip()
+# نص QPC Hafs من مجمع الملك فهد (عبر api.quran.com) هو المطابق لترميز خط KFGQPC UthmanicHafs (التنوين المفتوح U+0657/065E/0656)؛
+# نص الإصدار ١٣ يرمّزه بـ U+08F0-08F2 غير الموجودة في الخط، فيسقط الحرف لخط بديل وتتفكك الكلمة على سفاري.
+U = {x["verse_key"]: x["text"] for x in json.load(open(f"{ROOT}/data/qpc-hafs.json"))["verses"]}
+def clean(t): return t.replace("‏", "").replace("\xa0", " ").replace("۞ ", "۞").strip()  # علامة الحزب تلتصق بأول كلمة كما في نص v13
 sk = lambda w: "".join(norm(w)).replace("ا", "").replace("و", "").replace("ي", "")  # هيكل تقريبي للمحاذاة
 
 out, uneven = {}, []
@@ -31,6 +33,6 @@ for k, v in D["verses"].items():
             res.append(W[j]); res.append(""); i += 2; j += 1
     assert j == len(W) and len(res) == len(S), k
     out[k] = res; uneven.append(k)
-json.dump({"source": "مجمع الملك فهد لطباعة المصحف الشريف — Uthmanic Hafs v13 (عبر fawazahmed0/quran-api)", "verses": out},
+json.dump({"source": "مجمع الملك فهد لطباعة المصحف الشريف — QPC Hafs (عبر api.quran.com)", "verses": out},
           open(f"{ROOT}/data/uthmani.json", "w"), ensure_ascii=False, separators=(",", ":"))
 print("verses:", len(out), "| aligned:", uneven, "| KB:", os.path.getsize(f"{ROOT}/data/uthmani.json") // 1024)
