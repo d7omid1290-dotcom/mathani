@@ -1613,6 +1613,12 @@ body.lsmode{background:#0B1F19}body.lsmode #live,body.lsmode #tabs{display:none!
     return Math.min(a.length, b.length) >= 5 && lev(a, b) <= 1;
   }
 
+  // التحقق الصارم (الافتراضي): لا تُقبل الكلمة في التسميع إلا بحروفها كاملة بعد التطبيع.
+  // يبقى التسامح بحرف في تحديد الموضع وكشف المتشابه فقط.
+  let STRICT = true;
+  const setStrict = v => { STRICT = v !== false; };
+  const match = (a, b) => STRICT ? a === b : wordEq(a, b);
+
   // محاذاة كلمة بكلمة (Needleman–Wunsch) بين المتوقع والمُسمَّع
   function align(expected, heard) {
     const m = expected.length, n = heard.length;
@@ -1622,12 +1628,12 @@ body.lsmode{background:#0B1F19}body.lsmode #live,body.lsmode #tabs{display:none!
     for (let i = 1; i <= m; i++)
       for (let j = 1; j <= n; j++)
         D[i][j] = Math.min(
-          D[i - 1][j - 1] + (wordEq(expected[i - 1], heard[j - 1]) ? 0 : 1),
+          D[i - 1][j - 1] + (match(expected[i - 1], heard[j - 1]) ? 0 : 1),
           D[i - 1][j] + 1, D[i][j - 1] + 1);
     const ops = []; let i = m, j = n;
     while (i > 0 || j > 0) {
-      if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (wordEq(expected[i - 1], heard[j - 1]) ? 0 : 1)) {
-        ops.push({ op: wordEq(expected[i - 1], heard[j - 1]) ? "ok" : "sub", e: i - 1, h: j - 1 }); i--; j--;
+      if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (match(expected[i - 1], heard[j - 1]) ? 0 : 1)) {
+        ops.push({ op: match(expected[i - 1], heard[j - 1]) ? "ok" : "sub", e: i - 1, h: j - 1 }); i--; j--;
       } else if (i > 0 && D[i][j] === D[i - 1][j] + 1) { ops.push({ op: "del", e: i - 1 }); i--; }
       else { ops.push({ op: "ins", h: j - 1, e: i }); j--; }
     }
@@ -1806,14 +1812,14 @@ body.lsmode{background:#0B1F19}body.lsmode #live,body.lsmode #tabs{display:none!
     skipForced();
     for (let j = 0; j < H.length && i < E.length; j++) {
       const fin = j < nFinal;
-      if (wordEq(H[j], E[i])) { st[i] = 1; i++; lastWrong = -1; wrongStart = -1; skipForced(); continue; }
+      if (match(H[j], E[i])) { st[i] = 1; i++; lastWrong = -1; wrongStart = -1; skipForced(); continue; }
       // تصحيح ذاتي أو كلمة زائدة: الكلمة التالية المسموعة هي المطلوبة
-      if (j + 1 < H.length && wordEq(H[j + 1], E[i])) continue;
+      if (j + 1 < H.length && match(H[j + 1], E[i])) continue;
       // سقوط كلمة أو كلمتين: يُشترط أن تؤكده الكلمة المسموعة بعدها
       let jumped = false;
       for (let s = 1; s <= 2 && i + s < E.length; s++) {
-        if (!wordEq(H[j], E[i + s])) continue;
-        const confirmed = i + s + 1 >= E.length || (j + 1 < H.length && wordEq(H[j + 1], E[i + s + 1]));
+        if (!match(H[j], E[i + s])) continue;
+        const confirmed = i + s + 1 >= E.length || (j + 1 < H.length && match(H[j + 1], E[i + s + 1]));
         if (!confirmed) break;
         for (let x = i; x < i + s; x++) if (!forced.has(x)) st[x] = 2;
         st[i + s] = 1; i += s + 1; lastWrong = -1; wrongStart = -1; jumped = true; skipForced(); break;
@@ -1888,7 +1894,7 @@ body.lsmode{background:#0B1F19}body.lsmode #live,body.lsmode #tabs{display:none!
     return { k: idx.K[i], wi: idx.W[i], hOff: off, score: top, ties: best.length };
   }
 
-  const api = { locIndex, locate, mtokens, slipTo, follow, tokens, norm, align, evaluate, diffWords, schedule, makeQuiz, sim, wordEq };
+  const api = { setStrict, locIndex, locate, mtokens, slipTo, follow, tokens, norm, align, evaluate, diffWords, schedule, makeQuiz, sim, wordEq };
   if (typeof module !== "undefined") module.exports = api; else root.Mathani = api;
 })(this);
 </script>
@@ -1992,6 +1998,7 @@ const ICON = {
 const KEY = "mathani:app:v2";
 let ST = { name: "", pages: {}, mistakes: [], sessions: [], approved: {}, last: 3 };
 try { const r = localStorage.getItem(KEY); if (r) ST = Object.assign(ST, JSON.parse(r)); } catch (e) {}
+M.setStrict(ST.strict !== false); // التحقق الصارم بالحروف مفعّل افتراضياً
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} };
 
 /* ---------- اللغات: ترجمة الواجهة فقط؛ نص المصحف والتفسير والمعاني تبقى بالعربية كما هي في مصادرها ---------- */
@@ -3296,8 +3303,8 @@ function tasmee() {
     <div class="${T.mode === "live" ? "" : "card studio"}" id="studio"></div>
     <button class="hrow" id="teachGo" style="margin-top:14px" ${T.mode === "live" ? "hidden" : ""}><span class="hic">${ICON.listen}</span><span class="grow"><small>استمع وردّد آيةً آية</small><b>المصحف المعلّم</b></span><span class="muted">${ICON.chev.replace("<svg", '<svg width="18" height="18"')}</span></button>`;
   $("#change").onclick = rangeSheet; $("#teachGo").onclick = () => pickTeach();
-  const tm = $("#tmodes"); if (tm) tm.onclick = () => { openSheet(`<h3>طريقة التسميع</h3>${modes.map(([id, t, ic]) => `<button class="item" data-m2="${id}">${ic}<span class="grow">${t}</span></button>`).join("")}<button class="item" data-m2="loc">${ICON.wave}<span class="grow">ابدأ من أي موضع${ST.autoLoc ? " ✓" : ""}</span></button><button class="item" data-m2="teach">${ICON.listen}<span class="grow">المصحف المعلّم</span></button>`);
-    document.querySelectorAll("[data-m2]").forEach(b => b.onclick = () => { const m = b.dataset.m2; closeSheet(); if (m === "teach") return $("#teachGo").click(); if (m === "loc") { ST.autoLoc = !ST.autoLoc; save(); F = null; return tasmee(); } if (REC && REC.sr) { try { REC.sr.stop(); } catch (e) {} REC = null; } T.mode = m; F = null; resetT(); tasmee(); }); };
+  const tm = $("#tmodes"); if (tm) tm.onclick = () => { openSheet(`<h3>طريقة التسميع</h3>${modes.map(([id, t, ic]) => `<button class="item" data-m2="${id}">${ic}<span class="grow">${t}</span></button>`).join("")}<button class="item" data-m2="loc">${ICON.wave}<span class="grow">ابدأ من أي موضع${ST.autoLoc ? " ✓" : ""}</span></button><button class="item" data-m2="strict">${ICON.check}<span class="grow">تحقق صارم بالحروف${ST.strict !== false ? " ✓" : ""}<br><small class="muted">لا تُقبل الكلمة إلا بحروفها كاملة</small></span></button><button class="item" data-m2="teach">${ICON.listen}<span class="grow">المصحف المعلّم</span></button>`);
+    document.querySelectorAll("[data-m2]").forEach(b => b.onclick = () => { const m = b.dataset.m2; closeSheet(); if (m === "teach") return $("#teachGo").click(); if (m === "strict") { ST.strict = ST.strict === false; M.setStrict(ST.strict); save(); F = null; return tasmee(); } if (m === "loc") { ST.autoLoc = !ST.autoLoc; save(); F = null; return tasmee(); } if (REC && REC.sr) { try { REC.sr.stop(); } catch (e) {} REC = null; } T.mode = m; F = null; resetT(); tasmee(); }); };
   document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { if (REC && REC.sr) { try { REC.sr.stop(); } catch (e) {} REC = null; } T.mode = b.dataset.m; F = null; resetT(); tasmee(); });
   drawStudio();
 }
@@ -4865,7 +4872,7 @@ applyTheme(); TR.start(); render(); setTimeout(() => { if (S.tab === "home") wir
 LIVE.boot();
 
 /* ---------- النسخة التجريبية: زر «أبلغ عن مشكلة» والتثبيت وعامل الخدمة ---------- */
-const BUILD = "20261201-0719-03a2c52";
+const BUILD = "20261202-1106-7d3cc6b";
 const TESTUI = window.TESTUI = (() => {
   const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   const on = native || /[?&]test=1/.test(location.search) || /\/test\//.test(location.pathname);

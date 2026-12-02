@@ -37,13 +37,25 @@ t("حرف العطف خطأ حفظ وليس تسامحاً صوتياً", () => 
   assert.strictEqual(M.wordEq("يومنون", "يؤمنون".replace("ؤ","و")), true);
 });
 
-t("كلمة قُبلت بتسامح حرف واحد تُعلَّم للتحقق من نطقها (لا تُحسب خطأ)", () => {
+t("التحقق الصارم (الافتراضي): خطأ حرف واحد يُحسب خطأً في التقييم والمتابعة", () => {
+  const w = M.norm(V("2:2")); const i = w.findIndex(x => x.length >= 5);
+  const orig = w[i]; w[i] = orig.slice(0, -1) + (orig.at(-1) === "ن" ? "م" : "ن");
+  const r = M.evaluate(["2:2"], w.join(" "), data).results[0];
+  assert.notStrictEqual(r.status, "ok"); assert.ok(r.words.some(x => x.op === "sub" && x.heard === w[i]));
+  const f = M.follow(M.norm(V("2:2")), w, w.length, new Set());
+  assert.strictEqual(f.st[i], 2); assert.ok(f.st.every((x, k) => k === i || x === 1));
+  assert.strictEqual(M.evaluate(["2:2"], V("2:2"), data).results[0].status, "ok");
+});
+
+t("كلمة قُبلت بتسامح حرف واحد تُعلَّم للتحقق من نطقها (عند إيقاف التحقق الصارم)", () => {
+  M.setStrict(false);
   const w = M.norm(V("2:2")); const i = w.findIndex(x => x.length >= 5);
   const orig = w[i]; w[i] = orig.slice(0, -1) + (orig.at(-1) === "ن" ? "م" : "ن");
   const r = M.evaluate(["2:2"], w.join(" "), data).results[0];
   assert.strictEqual(r.status, "ok");
   const near = r.words.filter(x => x.near); assert.strictEqual(near.length, 1); assert.strictEqual(near[0].near, w[i]);
   assert.ok(!M.evaluate(["2:2"], V("2:2"), data).results[0].words.some(x => x.near));
+  M.setStrict(true);
 });
 
 t("التوقف في منتصف الوجه: الآيات التالية 'لم تُسمَّع'", () => {

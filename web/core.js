@@ -58,6 +58,12 @@
     return Math.min(a.length, b.length) >= 5 && lev(a, b) <= 1;
   }
 
+  // التحقق الصارم (الافتراضي): لا تُقبل الكلمة في التسميع إلا بحروفها كاملة بعد التطبيع.
+  // يبقى التسامح بحرف في تحديد الموضع وكشف المتشابه فقط.
+  let STRICT = true;
+  const setStrict = v => { STRICT = v !== false; };
+  const match = (a, b) => STRICT ? a === b : wordEq(a, b);
+
   // محاذاة كلمة بكلمة (Needleman–Wunsch) بين المتوقع والمُسمَّع
   function align(expected, heard) {
     const m = expected.length, n = heard.length;
@@ -67,12 +73,12 @@
     for (let i = 1; i <= m; i++)
       for (let j = 1; j <= n; j++)
         D[i][j] = Math.min(
-          D[i - 1][j - 1] + (wordEq(expected[i - 1], heard[j - 1]) ? 0 : 1),
+          D[i - 1][j - 1] + (match(expected[i - 1], heard[j - 1]) ? 0 : 1),
           D[i - 1][j] + 1, D[i][j - 1] + 1);
     const ops = []; let i = m, j = n;
     while (i > 0 || j > 0) {
-      if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (wordEq(expected[i - 1], heard[j - 1]) ? 0 : 1)) {
-        ops.push({ op: wordEq(expected[i - 1], heard[j - 1]) ? "ok" : "sub", e: i - 1, h: j - 1 }); i--; j--;
+      if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (match(expected[i - 1], heard[j - 1]) ? 0 : 1)) {
+        ops.push({ op: match(expected[i - 1], heard[j - 1]) ? "ok" : "sub", e: i - 1, h: j - 1 }); i--; j--;
       } else if (i > 0 && D[i][j] === D[i - 1][j] + 1) { ops.push({ op: "del", e: i - 1 }); i--; }
       else { ops.push({ op: "ins", h: j - 1, e: i }); j--; }
     }
@@ -251,14 +257,14 @@
     skipForced();
     for (let j = 0; j < H.length && i < E.length; j++) {
       const fin = j < nFinal;
-      if (wordEq(H[j], E[i])) { st[i] = 1; i++; lastWrong = -1; wrongStart = -1; skipForced(); continue; }
+      if (match(H[j], E[i])) { st[i] = 1; i++; lastWrong = -1; wrongStart = -1; skipForced(); continue; }
       // تصحيح ذاتي أو كلمة زائدة: الكلمة التالية المسموعة هي المطلوبة
-      if (j + 1 < H.length && wordEq(H[j + 1], E[i])) continue;
+      if (j + 1 < H.length && match(H[j + 1], E[i])) continue;
       // سقوط كلمة أو كلمتين: يُشترط أن تؤكده الكلمة المسموعة بعدها
       let jumped = false;
       for (let s = 1; s <= 2 && i + s < E.length; s++) {
-        if (!wordEq(H[j], E[i + s])) continue;
-        const confirmed = i + s + 1 >= E.length || (j + 1 < H.length && wordEq(H[j + 1], E[i + s + 1]));
+        if (!match(H[j], E[i + s])) continue;
+        const confirmed = i + s + 1 >= E.length || (j + 1 < H.length && match(H[j + 1], E[i + s + 1]));
         if (!confirmed) break;
         for (let x = i; x < i + s; x++) if (!forced.has(x)) st[x] = 2;
         st[i + s] = 1; i += s + 1; lastWrong = -1; wrongStart = -1; jumped = true; skipForced(); break;
@@ -333,6 +339,6 @@
     return { k: idx.K[i], wi: idx.W[i], hOff: off, score: top, ties: best.length };
   }
 
-  const api = { locIndex, locate, mtokens, slipTo, follow, tokens, norm, align, evaluate, diffWords, schedule, makeQuiz, sim, wordEq };
+  const api = { setStrict, locIndex, locate, mtokens, slipTo, follow, tokens, norm, align, evaluate, diffWords, schedule, makeQuiz, sim, wordEq };
   if (typeof module !== "undefined") module.exports = api; else root.Mathani = api;
 })(this);
