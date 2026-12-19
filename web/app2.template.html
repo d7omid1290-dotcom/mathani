@@ -1395,8 +1395,8 @@ body.lsmode{background:#0B1F19}body.lsmode #live,body.lsmode #tabs{display:none!
 .rd .lines,.rd .ln .a,.rd .ln.bsm{font-family:"KFGQPC Hafs","DigitalKhatt Madina",serif}
 .rd .ln .end,.rd .ln .end.m{border:1.5px solid var(--qg);background:radial-gradient(circle,var(--rpaper) 52%,var(--qgs) 54%);box-shadow:0 0 0 1.5px var(--rpaper),0 0 0 2.5px var(--qgb);color:var(--qg);font-weight:700}
 .rd .text .a.m + .end,.rd .ln .end.m{border-color:var(--gold);background:radial-gradient(circle,var(--rpaper) 52%,var(--gold-soft) 54%);box-shadow:0 0 0 1.5px var(--rpaper),0 0 0 2.5px var(--gold-2);color:var(--gold)}
-.rd .ln{column-gap:.07em;line-height:1.38}.rd .lines.measure .ln{column-gap:.07em}
-.rd .lines{-webkit-text-stroke:.35px currentColor;paint-order:stroke fill}.rd[data-rt="sepia"] .lines{color:#1A1209}
+.rd .ln{column-gap:.13em;line-height:1.38}.rd .lines.measure .ln{column-gap:.13em}
+.rd .lines{-webkit-text-stroke:.2px currentColor;paint-order:stroke fill}.rd[data-rt="sepia"] .lines{color:#1A1209}
 </style>
 </head>
 <body>
@@ -2324,7 +2324,7 @@ function turn(p, d, still) { const q = p + d; if (q < 1 || q > PAGES.length) ret
 function fitPage(root) {
   const pv = root || $("#rd"); if (!pv) return;
   const box = pv.querySelector(".rb"), L = pv.querySelector(".lines"); if (!box || !L) return;
-  const PX = Math.round(Math.min(12, Math.max(8, box.clientWidth * 0.024))); L.style.paddingInline = PX + "px";
+  const PX = Math.round(Math.min(22, Math.max(14, box.clientWidth * 0.045))); L.style.paddingInline = PX + "px";
   const W = box.clientWidth - 2 * PX, H = box.clientHeight; if (!W || !H) return;
   const n = L.children.length, F0 = 20;
   L.querySelectorAll(".a[data-o]").forEach(el => { el.textContent = el.dataset.o; delete el.dataset.o; });
@@ -2334,7 +2334,7 @@ function fitPage(root) {
   const txt = [...L.children].filter(ln => !ln.classList.contains("hdr") && !ln.classList.contains("bsm"));
   const ws = txt.map(ln => ln.scrollWidth).sort((a, b) => b - a);
   // سطر واحد أعرض من البقية لا يُصغّر الوجه كله: يُضبط خط ذلك السطر وحده
-  let w0 = Math.max(1, ws[Math.floor(ws.length * 0.25)] || 1, (ws[0] || 1) * 0.84);
+  let w0 = Math.max(1, ws[Math.floor(ws.length * 0.25)] || 1, (ws[0] || 1) * 0.94);
   for (const ln of L.children) w0 = Math.max(w0, ln.classList.contains("hdr") || ln.classList.contains("bsm") ? ln.scrollWidth : 0);
   txt.forEach(ln => { const w = ln.scrollWidth; if (w > w0) ln.style.fontSize = (w0 / w).toFixed(4) + "em"; });
   L.classList.remove("measure");
@@ -4197,12 +4197,42 @@ function say(text, done, force, key) {
 }
 // المكالمة الصوتية: استماع ← فهم ← رد صوتي ← استماع مجدداً
 const CALL = { on: false, st: "", q: "", a: "", rec: null };
+/* ردود المحادثة: كلام ودّي وتوجيه داخل التطبيق فقط، ولا تحتوي أي تفسير أو فائدة أو حديث */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function stCtx() {
+  let P = null; try { P = profileData(); } catch (e) {}
+  const h = new Date().getHours(), nm = ST.name ? ` يا ${esc(ST.name)}` : "";
+  return { P, nm, tod: h < 5 ? "ليل" : h < 12 ? "صباح" : h < 17 ? "ظهر" : "مساء", cur: P && P.s ? P.s.cur : 0, mem: P ? P.mem : 0 };
+}
+const ST_RULES = [
+  [/^(السلام|سلام|مرحبا|هلا|اهلا|هاي|حي الله|يا هلا)/, c => ({ html: pick([`وعليكم السلام ورحمة الله${c.nm}، حياك الله.${c.cur > 1 ? ` ما شاء الله، لك ${AR(c.cur)} أيام متتالية.` : ""} وش نسوي اليوم: نسمّع، نراجع، أو نشوف خطتك؟`, `يا مرحباً${c.nm}! سعيد بعودتك. تبي نبدأ بالتسميع أو المراجعة؟`, `وعليكم السلام${c.nm}، نورت. أنا جاهز، قل لي من وين نبدأ.`]), acts: [["سمّعني", "ask:سمعني"], ["راجعني", "ask:راجعني"], ["خطتي اليوم", "ask:وش اسوي"]] })],
+  [/^(صباح الخير|صباح النور|صباحو)/, c => ({ html: pick([`صباح النور${c.nm}! الصباح أصفى وقت للحفظ، تبي نبدأ بوردك؟`, `صباحك خير وبركة${c.nm}. خلنا نبدأ يومنا بوجه نسمّعه.`]), acts: [["وردي اليوم", "go:wird"]] })],
+  [/^(مساء الخير|مساء النور)/, c => ({ html: pick([`مساء النور${c.nm}. نختم يومك بمراجعة خفيفة؟`, `مساء الخير والسرور${c.nm}. وش رأيك نراجع ما حفظته اليوم؟`]), acts: [["راجعني", "ask:راجعني"]] })],
+  [/(مع السلامه|باي|انهي المكالمه|اقفل|سكر|تصبح على خير|اشوفك|نلتقي)/, c => ({ html: pick([`في حفظ الله${c.nm}، أعانك الله على وردك.`, `في أمان الله، أنتظرك غداً${c.cur ? " لنكمل سلسلتك" : ""}.`, "حفظك الله، وإلى لقاء قريب."]), end: true })],
+  [/(شكرا|جزاك|يعطيك العافيه|ما قصرت|مشكور|الله يسعدك|تسلم)/, c => ({ html: pick(["وإياك، بارك الله فيك. هل تريد شيئاً آخر؟", "العفو، هذا واجبي. نكمل؟", "الله يعافيك ويسعدك. أنا هنا متى احتجتني."]) })],
+  [/(كيف حالك|كيفك|شلونك|وش اخبارك|عساك طيب|كيف الحال|وش لونك)/, c => ({ html: pick(["الحمد لله بخير، وأسعد بصحبتك مع القرآن. وأنت كيف حالك؟", "بخير ولله الحمد، وأنت؟ عساك مستعد لوردك اليوم.", "تمام الحمد لله. كيف حفظك هالأيام؟"]) })],
+  [/^(الحمد لله|بخير|تمام|زين|طيب|كويس)( |$)/, c => ({ html: pick([`الحمد لله، دمت بخير${c.nm}. وش تبي نسوي الحين؟`, "الله يديمها عليك. جاهز نبدأ؟"]), acts: [["خطتي اليوم", "ask:وش اسوي"]] })],
+  [/(من انت|وش انت|ايش انت|عرف نفسك|وش اسمك|مين انت)/, c => ({ html: "أنا المساعد القرآني في تطبيق مثاني. أسمّع لك وأنبهك على الأخطاء والمتشابهات، وأعرض لك المعاني من التفسير الميسر، وأرتب معك وردك ومراجعتك." })],
+  [/(وش تقدر|ماذا تستطيع|وش تسوي|ايش تقدر|كيف استخدمك|ساعدني)/, c => ({ html: "أقدر: أسمّع لك من أي موضع، أراجع معك أخطاءك، أعرض لك معنى أي آية من التفسير الميسر، أبين المتشابهات، وأخبرك بخطتك اليومية. جرّب واحدة:", acts: [["سمّعني", "ask:سمعني"], ["معنى آية", "ask:ما معنى سورة الملك آية ٢"], ["ملفي", "ask:ملفي"]] })],
+  [/(تعبان|مرهق|ما لي خلق|كسلان|نعسان|ما عندي طاقه)/, c => ({ html: pick([`الله يعطيك القوة${c.nm}. ما يلزم كثير، خلنا نراجع وجهاً واحداً فقط ونرتاح.`, "ولا يهمك، القليل الدائم أفضل من الكثير المنقطع. تبي مراجعة قصيرة خمس دقائق؟"]), acts: [["مراجعة قصيرة", "ask:راجعني"]] })],
+  [/(ضايق|حزين|زعلان|مهموم|متضايق|قلقان)/, c => ({ html: pick([`أسأل الله أن يفرّج همك${c.nm}. تبي تسمع تلاوة هادئة من المصحف؟`, "الله يشرح صدرك. خذ راحتك، وإذا حبيت نقرأ معاً وجهاً بصوت أحد القراء."]), acts: [["افتح المصحف", `read:${ST.last || 1}`]] })],
+  [/(كم حفظت|وش حفظت|كم صار|انجازي|احصائياتي)/, c => ({ html: `حفظك المسجل ${AR(c.mem)} وجه${c.cur ? `، واستمرارك ${AR(c.cur)} يوم` : ""}. تبي التفاصيل؟`, acts: [["ملفي", "ask:ملفي"], ["تقدمي", "go:progress"]] })],
+  [/(انسى|نسيت|ما يثبت|يتفلت|صعب الحفظ|ما اقدر احفظ|ضعيف)/, c => ({ html: pick(["هذا يمر على كل حافظ، والعلاج في المراجعة المنتظمة. خلني أختار لك أضعف وجه عندك ونراجعه الآن.", "لا تشيل هم، نرتبها: وجه جديد قليل، ومراجعة لما سبق كل يوم. أبدأ معك بالمراجعة؟"]), acts: [["راجعني", "ask:راجعني"]] })],
+  [/(حفظت|خلصت|انجزت|ختمت|كملت)/, c => ({ html: pick([`ما شاء الله تبارك الله${c.nm}! تبي أسمّع لك الآن لنثبّته؟`, "أحسنت، بارك الله فيك! أفضل وقت للتثبيت هو الآن، سمّعه لي."]), acts: [["سمّعني", "ask:سمعني"]] })],
+  [/(متحمس|مبسوط|فرحان|سعيد)/, c => ({ html: pick(["الله يديم فرحتك! خلنا نستغل الحماس في وجه جديد.", "جميل! هذا أفضل وقت للحفظ، توكل على الله."]), acts: [["وردي اليوم", "go:wird"]] })],
+  [/(ما عندي وقت|مشغول|ما فضيت|وقتي ضيق)/, c => ({ html: "ولا يهمك، حتى دقيقتان تكفي: سمّع لي آخر خمس آيات حفظتها، وتحسب لك.", acts: [["سمّعني الآن", `tas:${ST.last || 3}`]] })],
+  [/(الصلاه|الاذان|وقت الصلاه|متى الصلاه)/, c => ({ html: "تجد مواقيت الصلاة والقبلة في شاشة الصلاة.", acts: [["مواقيت الصلاة", "go:salah"]] })],
+  [/(الاذكار|اذكار الصباح|اذكار المساء)/, c => ({ html: "الأذكار موجودة في التطبيق، تفضل.", acts: [["الأذكار", "go:adhkar"]] })],
+  [/(ابي اسمع|ابغى اسمع|شغل|قارئ|قراءه بصوت)/, c => ({ html: "افتح المصحف، ثم المس الصفحة واختر الاستماع، وتقدر تختار القارئ والتكرار.", acts: [["افتح المصحف", `read:${ST.last || 1}`]] })],
+  [/^(نعم|اي|ايه|ايوه|اوكي|ok|يلا|ابشر|اكيد|تمام نبدا|ابدا)$/, c => ({ html: pick(["يلا توكلنا على الله. اختر:", "ممتاز، من وين نبدأ؟"]), acts: [["سمّعني", "ask:سمعني"], ["راجعني", "ask:راجعني"], ["خطتي", "ask:وش اسوي"]] })],
+  [/^(لا|لا شكرا|مو الحين|بعدين|خلاص)$/, c => ({ html: pick(["ولا يهمك، أنا هنا متى ما احتجتني.", "تمام، خذ راحتك."]) })],
+  [/(تحبني|انت صديقي|انت ذكي|احسنت|كفو|رهيب|ممتاز|حلو)/, c => ({ html: pick(["الله يسعدك! يسعدني أكون رفيقك في الحفظ.", "كفو عليك أنت! نكمل؟"]) })],
+  [/(غبي|ما فهمت|خطا|غلط|ما تفهم)/, c => ({ html: "المعذرة، ما فهمتك جيداً. جرّب تقولها بطريقة ثانية، مثل: «سمّعني سورة الملك» أو «ما معنى البقرة آية ٢».", acts: [["وش تقدر تسوي؟", "ask:وش تقدر"]] })],
+];
 function smallTalk(q) {
-  const n = M.norm(q).join(" ");
-  if (/^(السلام|سلام|مرحبا|هلا|اهلا)/.test(n)) return { html: "يا مرحباً ومسهلاً، حياك الله، سعدنا بسماع صوتك." };
-  if (/(مع السلامه|باي|انهي المكالمه|اقفل|سكر)/.test(n)) return { html: "في حفظ الله، وأعانك على وردك.", end: true };
-  if (/(شكرا|جزاك|يعطيك العافيه|ما قصرت)/.test(n)) return { html: "وإياك، بارك الله فيك. هل تريد شيئاً آخر؟" };
-  if (/(كيف حالك|كيفك|شلونك|وش اخبارك)/.test(n)) return { html: "الحمد لله بخير، وأسعد بصحبتك مع القرآن. كيف أعينك اليوم؟" };
+  const n = M.norm(q).join(" ").trim(); if (!n) return null;
+  if (askRef(q) && !/^(السلام|مرحبا|هلا)/.test(n)) return null;
+  for (const [re, f] of ST_RULES) if (re.test(n)) { const c = stCtx(); return f(c); }
   return null;
 }
 function callUI() {
@@ -4239,7 +4269,7 @@ function callReply(q) {
 function asPush(role, html, acts) { AS.msgs.push({ role, html, acts: acts || [] }); AS.msgs = AS.msgs.slice(-30); drawMsgs(); }
 function ask(q, forced) {
   if (q) asPush("me", esc(q));
-  const r = answer(q || "", forced);
+  const st = q && !forced ? smallTalk(q) : null, r = st || answer(q || "", forced);
   asPush("bot", r.html, r.acts); say(r.say || r.html, null, false, r.voice);
 }
 function drawMsgs() {
